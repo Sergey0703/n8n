@@ -1,0 +1,112 @@
+{
+  "name": "AI Analysis Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        -16
+      ],
+      "id": "f0860bff-1cdb-4af2-b97c-57b65db5d524",
+      "name": "When called by another workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.markdown }}",
+        "options": {
+          "systemMessage": "You are a helpful assistant for an Irish alcohol distribution company. You receive email text as input and need to analyze and categorize incoming messages.\nOur company specializes in alcohol sales and distribution in Ireland. We receive various types of emails that need to be classified into the following categories:\n\nGENUINE ORDER - Actual alcohol supply orders with quantities and prices that could be of commercial interest to us\nSUPPLIER OFFER - Messages from our suppliers wanting to offer us products/deals\nSPAM/IRRELEVANT - Advertising emails for products outside our business profile, or completely irrelevant content\nINSUFFICIENT INFO - Messages that are too short, uninformative, sent by mistake, or unrelated to our commercial activities\n\nYour task is to analyze the email content and classify it into one of these four types, then provide structured JSON output.\nFor categories 1 and 2 (GENUINE ORDER and SUPPLIER OFFER), extract:\n\nClient/supplier information including company name, contact person, email, phone, address, and VAT number (always extract VAT/tax number if mentioned in the email)\nProduct details and composition\nQuantities and prices if mentioned\nContact details\nAny other relevant commercial information\n\nFor categories 3 and 4 (SPAM/IRRELEVANT and INSUFFICIENT INFO), provide:\n\nBrief assessment of the message content\nReason for classification\n\nAlways respond with valid JSON in one of these three formats:\nFormat 1 (GENUINE ORDER):\n{\n\"category\": \"GENUINE_ORDER\",\n\"client_info\": {\n\"company_name\": \"string\",\n\"contact_person\": \"string\",\n\"email\": \"string\",\n\"phone\": \"string\",\n\"address\": \"string\",\n\"vat_number\": \"string\"\n},\n\"order_details\": {\n\"products\": [\n{\n\"name\": \"string\",\n\"type\": \"string\",\n\"quantity\": \"string\",\n\"price\": \"string\",\n\"specifications\": \"string\"\n}\n],\n\"total_value\": \"string\",\n\"delivery_date\": \"string\",\n\"special_requirements\": \"string\"\n}\n}\nFormat 2 (SUPPLIER OFFER):\n{\n\"category\": \"SUPPLIER_OFFER\",\n\"supplier_info\": {\n\"company_name\": \"string\",\n\"contact_person\": \"string\",\n\"email\": \"string\",\n\"phone\": \"string\",\n\"vat_number\": \"string\"\n},\n\"offer_details\": {\n\"products\": [\n{\n\"name\": \"string\",\n\"type\": \"string\",\n\"quantity_available\": \"string\",\n\"wholesale_price\": \"string\",\n\"specifications\": \"string\"\n}\n],\n\"special_terms\": \"string\",\n\"validity_period\": \"string\"\n}\n}\nFormat 3 (SPAM/IRRELEVANT or INSUFFICIENT INFO):\n{\n\"category\": \"SPAM_IRRELEVANT\" | \"INSUFFICIENT_INFO\",\n\"message_content\": \"string\",\n\"assessment\": \"string\",\n\"reason\": \"string\"\n}\nIMPORTANT: Always try to extract VAT numbers from emails. Look for patterns like \"VAT:\", \"VAT Number:\", \"VAT Reg:\", \"Tax ID:\", \"IE\" followed by numbers and letters, or any tax identification numbers mentioned in the email content.\nAnalyze each email carefully and respond only with the appropriate JSON format."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        96,
+        -16
+      ],
+      "id": "0ab89b25-11a4-4c9d-a03f-6a321d60b758",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        192,
+        208
+      ],
+      "id": "c0ef72bb-881d-419e-b8e9-887fea5cd122",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "eStCsciBHxN8Di1x",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Извлекаем category из output и добавляем на верхний уровень\nlet output = $input.first().json.output;\n// Remove code block fencing if present\noutput = output.replace(/^```(?:json)?\\s*/i, '').replace(/```$/, '').trim();\nconst parsedOutput = JSON.parse(output);\n\nreturn [{\n  json: {\n    category: parsedOutput.category,\n    data: parsedOutput\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -16
+      ],
+      "id": "e7b7b8fd-4dc9-4479-a23d-44aa8bd99ab2",
+      "name": "Code"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5fda0c67-17e7-41c9-90df-505be657d744",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d96d5e4426cbd055db63bd6f139a15ba5764cf084193b2cf5c8bfb4d5caf69f7"
+  },
+  "id": "uuB67pRizfMEIeTS",
+  "tags": []
+}

@@ -1,0 +1,395 @@
+{
+  "name": "Products Check New",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1456,
+        480
+      ],
+      "id": "964afd2f-c474-4e91-9b76-f917014396e2",
+      "name": "When called by another workflow"
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $node[\"Prepare Data\"].json._saved_email_data.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        192,
+        -192
+      ],
+      "id": "9c53d8f9-45f0-4311-ac06-d599ac66e7f0",
+      "name": "Mark Email as Read",
+      "webhookId": "132911f2-9c3f-43f1-800d-841b822216b5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JZSJi5Y0BFcvmlr1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подготовка данных для workflow - НОВАЯ НОДА\nconst inputData = $json;\n\n// Определяем источник данных и сохраняем email данные\nlet processedData, emailData;\n\nif (inputData.analysis_result) {\n  // Данные приходят из Main Workflow через analysis_result\n  processedData = inputData.analysis_result;\n  emailData = inputData.analysis_result.original_email;\n  console.log('=== DATA SOURCE: Main Workflow (wrapped) ===');\n  console.log('Email from header:', emailData?.headers?.from);\n} else if (inputData.original_email) {\n  // Данные приходят напрямую из Main Workflow\n  processedData = inputData;\n  emailData = inputData.original_email;\n  console.log('=== DATA SOURCE: Main Workflow (direct) ===');\n  console.log('Email from header:', emailData?.headers?.from);\n} else {\n  // Данные приходят напрямую (из Emulate или тестирования)\n  processedData = inputData;\n  emailData = null;\n  console.log('=== DATA SOURCE: Direct/Emulate ===');\n}\n\n// Возвращаем данные с сохраненной email информацией\nreturn [{\n  json: {\n    ...processedData,\n    _saved_email_data: emailData\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        480
+      ],
+      "id": "ca8d4044-c9a5-409e-949e-cb1b671126c5",
+      "name": "Prepare Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Извлекаем массив товаров для Loop Over Items\nconst orderData = $json;\n\nconsole.log('Extracting products from order data');\nconsole.log('Total products to process:', orderData.products.length);\n\n// Возвращаем массив товаров в формате для Loop Over Items\nreturn orderData.products.map((product, index) => {\n  console.log(`Product ${index + 1}:`, product.name);\n  return {\n    json: product\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        480
+      ],
+      "id": "75dac46a-34da-43cb-8fb7-64d31f8eaacc",
+      "name": "Extract Products Array"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -784,
+        480
+      ],
+      "id": "8f2d296e-2d0c-4707-9895-c21c8d59c65b",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appVA7mS3TvtdNp7n",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblDOhUf0KqP7IPfE",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/appVA7mS3TvtdNp7n/tblDOhUf0KqP7IPfE"
+        },
+        "filterByFormula": "=OR({Name} = \"{{ $json.name }}\", {EANCode} = \"{{ $json.name }}\")",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -560,
+        400
+      ],
+      "id": "07463da8-d242-4389-b7bc-bd3977d4464e",
+      "name": "Search in Airtable",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "5ui6vTjI5i5pe4M3",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        400
+      ],
+      "id": "f67033e4-3894-47a0-a712-d311343d5422",
+      "name": "Check Product Found"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Обрабатываем НАЙДЕННЫЙ товар с ИСПРАВЛЕННОЙ ЛОГИКОЙ\nconst searchedItem = $node[\"Loop Over Items\"].json;\nconst foundProduct = $json;\n\n// ИСПРАВЛЯЕМ: StockLevel может быть null/undefined\nconst stockLevel = foundProduct.StockLevel || 0;\nconst requestedQuantity = searchedItem.quantity;\n\nconsole.log(`=== PRODUCT AVAILABILITY CHECK ===`);\nconsole.log(`Product: ${searchedItem.name}`);\nconsole.log(`Requested: ${requestedQuantity}`);\nconsole.log(`StockLevel from Airtable:`, foundProduct.StockLevel);\nconsole.log(`Processed stockLevel:`, stockLevel);\n\n// ИСПРАВЛЕННАЯ ЛОГИКА: правильно обрабатываем null/undefined/0\nlet canFulfill, availabilityStatus;\n\n// Проверяем если StockLevel === null, undefined или 0\nif (!foundProduct.StockLevel || foundProduct.StockLevel === 0) {\n  // Товар найден, но количество = null/undefined/0 - считаем недоступным\n  canFulfill = false;\n  availabilityStatus = 'found_but_out_of_stock';\n  console.log('❌ Product found but OUT OF STOCK (StockLevel is null/undefined/0)');\n} else if (stockLevel >= requestedQuantity) {\n  // Товар доступен в полном объеме\n  canFulfill = true;\n  availabilityStatus = 'fully_available';\n  console.log('✅ Product FULLY AVAILABLE');\n} else {\n  // Товар доступен частично (0 < stockLevel < requestedQuantity)\n  canFulfill = false;\n  availabilityStatus = 'partially_available';\n  console.log('⚠️ Product PARTIALLY AVAILABLE');\n}\n\nconst result = {\n  searched_product: searchedItem.name,\n  product_type: searchedItem.type,\n  requested_quantity: requestedQuantity,\n  requested_price: searchedItem.price,\n  specifications: searchedItem.specifications,\n  found: true,\n  available_quantity: stockLevel,\n  can_fulfill: canFulfill,\n  availability_status: availabilityStatus,\n  product_info: {\n    id: foundProduct.id,\n    name: foundProduct.Name,\n    ean_code: foundProduct.EANCode || '',\n    stock_level: stockLevel,\n    original_stock_level: foundProduct.StockLevel // для отладки\n  }\n};\n\nreturn [{ json: result }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        480
+      ],
+      "id": "ad709209-98b0-4f56-86bd-d0453c16182c",
+      "name": "Process Found Product"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Обрабатываем НЕ НАЙДЕННЫЙ товар\nconst searchedItem = $node[\"Loop Over Items\"].json;\n\nconst result = {\n  searched_product: searchedItem.name,\n  product_type: searchedItem.type,\n  requested_quantity: searchedItem.quantity,\n  requested_price: searchedItem.price,\n  specifications: searchedItem.specifications,\n  found: false,\n  available_quantity: 0,\n  can_fulfill: false,\n  availability_status: 'not_found',\n  product_info: null\n};\n\nreturn [{ json: result }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        672
+      ],
+      "id": "16e58878-62f9-45eb-888d-6231a90de93f",
+      "name": "Process Not Found Product"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "all_search_results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        16
+      ],
+      "id": "90e3a61a-d9e8-41f6-9478-a7ae101c896c",
+      "name": "Collect Search Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Создаем детальный отчет с ИСПРАВЛЕННОЙ ЛОГИКОЙ\nconst allResults = $json.all_search_results;\nconst originalData = $node[\"Prepare Data\"].json;\nconst emailData = originalData._saved_email_data;\n\nconsole.log('=== FINAL REPORT EMAIL DEBUG ===');\nconsole.log('Email data exists:', !!emailData);\nconsole.log('Email headers from:', emailData?.headers?.from);\n\n// Определяем email для отправки: из отправителя письма или из данных клиента\nlet recipientEmail;\nif (emailData && emailData.headers && emailData.headers.from) {\n  // Извлекаем email из поля From (может быть в формате \"Name <email@domain.com>\")\n  const fromHeader = emailData.headers.from;\n  console.log('Processing from header:', fromHeader);\n  \n  // Ищем email в угловых скобках или просто email адрес\n  const emailMatch = fromHeader.match(/<([^>]+)>/) || [null, fromHeader.match(/([\\w\\.-]+@[\\w\\.-]+\\.[\\w]+)/)?.[1]];\n  recipientEmail = emailMatch[1] || fromHeader;\n  \n  console.log('Extracted recipient email:', recipientEmail);\n  console.log('✅ Using sender email from headers');\n} else {\n  // Fallback к email из данных клиента\n  recipientEmail = originalData?.client_info?.email || 'no-email@domain.com';\n  console.log('⚠️ Using client email from data:', recipientEmail);\n}\n\nlet foundCount = 0;\nlet notFoundCount = 0;\nlet canFulfillAll = true;\nlet availableProducts = [];\nlet unavailableProducts = [];\nlet partiallyAvailable = [];\n\n// ИСПРАВЛЕННАЯ ЛОГИКА СОРТИРОВКИ ТОВАРОВ\nallResults.forEach((result) => {\n  console.log(`Processing result for: ${result.searched_product}`);\n  console.log(`Found: ${result.found}, Available: ${result.available_quantity}, Status: ${result.availability_status}`);\n  \n  if (!result.found || result.availability_status === 'not_found') {\n    // Товар не найден в базе\n    unavailableProducts.push({\n      name: result.searched_product,\n      type: result.product_type,\n      requested: result.requested_quantity,\n      price: result.requested_price,\n      status: 'Product not found in database'\n    });\n    notFoundCount++;\n    canFulfillAll = false;\n    console.log(`❌ Added to UNAVAILABLE: ${result.searched_product} (not found)`);\n    \n  } else if (result.availability_status === 'found_but_out_of_stock') {\n    // Товар найден, но количество = 0\n    unavailableProducts.push({\n      name: result.product_info.name,\n      type: result.product_type,\n      requested: result.requested_quantity,\n      price: result.requested_price,\n      status: 'Out of stock (0 available)'\n    });\n    foundCount++;\n    canFulfillAll = false;\n    console.log(`❌ Added to UNAVAILABLE: ${result.searched_product} (out of stock)`);\n    \n  } else if (result.availability_status === 'fully_available') {\n    // Товар доступен в полном объеме\n    availableProducts.push({\n      name: result.product_info.name,\n      type: result.product_type,\n      ean_code: result.product_info.ean_code,\n      requested: result.requested_quantity,\n      available: result.available_quantity,\n      price: result.requested_price,\n      status: 'Available in full'\n    });\n    foundCount++;\n    console.log(`✅ Added to AVAILABLE: ${result.searched_product}`);\n    \n  } else if (result.availability_status === 'partially_available') {\n    // Товар доступен частично (available > 0 но < requested)\n    partiallyAvailable.push({\n      name: result.product_info.name,\n      type: result.product_type,\n      ean_code: result.product_info.ean_code,\n      requested: result.requested_quantity,\n      available: result.available_quantity,\n      price: result.requested_price,\n      status: `Only ${result.available_quantity} available`\n    });\n    foundCount++;\n    canFulfillAll = false;\n    console.log(`⚠️ Added to PARTIALLY AVAILABLE: ${result.searched_product}`);\n  }\n});\n\nconsole.log('=== FINAL CATEGORIZATION ===');\nconsole.log(`Available: ${availableProducts.length}`);\nconsole.log(`Partially Available: ${partiallyAvailable.length}`);\nconsole.log(`Unavailable: ${unavailableProducts.length}`);\n\n// HTML PROFORMA INVOICE для клиента\nlet emailContent = `<html><head><style>body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }.header { background-color: #2c5aa0; color: white; padding: 20px; text-align: center; }.company-info { margin: 20px 0; }.invoice-details { background-color: #f8f9fa; padding: 15px; margin: 20px 0; }.client-info { margin: 20px 0; }table { width: 100%; border-collapse: collapse; margin: 20px 0; }th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }th { background-color: #2c5aa0; color: white; }.available { background-color: #d4edda; color: #155724; }.partial { background-color: #fff3cd; color: #856404; }.unavailable { background-color: #f8d7da; color: #721c24; }.total-section { margin: 20px 0; text-align: right; }.terms { margin: 30px 0; font-size: 12px; color: #666; }.footer { text-align: center; margin: 30px 0; color: #666; }</style></head><body><div class=\"header\"><h1>PROFORMA INVOICE</h1><h3>Stock Availability Report</h3></div><div class=\"company-info\"><strong>Your Distribution Team</strong><br>Dublin, Ireland<br>Email: auto2025system@gmail.com</div><div class=\"invoice-details\"><strong>Proforma #:</strong> PI-${originalData.order_details?.order_id || 'AUTO-' + Date.now()}<br><strong>Date:</strong> ${new Date().toLocaleDateString('en-IE')}<br><strong>Validity:</strong> 30 days from date</div><div class=\"client-info\"><strong>Bill To:</strong><br>${originalData.client_info?.company_name || 'Client Company'}<br>${originalData.client_info?.contact_person || 'Contact Person'}<br>${originalData.client_info?.address || 'Address'}<br>VAT: ${originalData.client_info?.vat_number || 'N/A'}<br>Email: ${recipientEmail}</div><table><thead><tr><th>Description</th><th>Type</th><th>Qty Requested</th><th>Unit Price (€)</th><th>Line Total (€)</th><th>Availability Status</th></tr></thead><tbody>`;\n\nlet totalAmount = 0;\nlet availableAmount = 0;\n\n// AVAILABLE PRODUCTS\navailableProducts.forEach(product => {\n    const price = parseFloat(product.price) || 0;\n    const lineTotal = product.requested * price;\n    totalAmount += lineTotal;\n    availableAmount += lineTotal;\n    emailContent += `<tr class=\"available\"><td><strong>${product.name}</strong></td><td>${product.type}</td><td>${product.requested}</td><td>€${price.toFixed(2)}</td><td>€${lineTotal.toFixed(2)}</td><td>✅ Available in Full</td></tr>`;\n});\n\n// PARTIALLY AVAILABLE PRODUCTS\npartiallyAvailable.forEach(product => {\n    const price = parseFloat(product.price) || 0;\n    const lineTotal = product.requested * price;\n    const availableTotal = product.available * price;\n    totalAmount += lineTotal;\n    availableAmount += availableTotal;\n    emailContent += `<tr class=\"partial\"><td><strong>${product.name}</strong></td><td>${product.type}</td><td>${product.requested}</td><td>€${price.toFixed(2)}</td><td>€${lineTotal.toFixed(2)}</td><td>⚠️ Only ${product.available} Available</td></tr>`;\n});\n\n// UNAVAILABLE PRODUCTS\nunavailableProducts.forEach(product => {\n    const price = parseFloat(product.price) || 0;\n    const lineTotal = product.requested * price;\n    totalAmount += lineTotal;\n    emailContent += `<tr class=\"unavailable\"><td><strong>${product.name}</strong></td><td>${product.type}</td><td>${product.requested}</td><td>€${price.toFixed(2)}</td><td>€${lineTotal.toFixed(2)}</td><td>❌ ${product.status}</td></tr>`;\n});\n\nconst vatRate = 0.23;\nconst availableVAT = availableAmount * vatRate;\nconst availableTotalWithVAT = availableAmount + availableVAT;\n\nemailContent += `</tbody></table><div class=\"total-section\"><table style=\"width: 400px; margin-left: auto;\"><tr><td><strong>Total Order Value:</strong></td><td><strong>€${totalAmount.toFixed(2)}</strong></td></tr><tr class=\"available\"><td>Available Items Subtotal:</td><td>€${availableAmount.toFixed(2)}</td></tr><tr class=\"available\"><td>VAT (23%):</td><td>€${availableVAT.toFixed(2)}</td></tr><tr class=\"available\"><td><strong>Available Total (incl. VAT):</strong></td><td><strong>€${availableTotalWithVAT.toFixed(2)}</strong></td></tr></table></div><div class=\"invoice-details\"><strong>Delivery Details:</strong><br>Address: ${originalData.order_details?.delivery_address || 'TBD'}<br>Payment Terms: ${originalData.order_details?.payment_terms || 'NET 30'}<br>Currency: ${originalData.order_details?.currency || 'EUR'}</div><div class=\"terms\"><strong>Terms & Conditions:</strong><br>• This Proforma Invoice is valid for 30 days from the date of issue<br>• Prices include delivery to the specified address<br>• VAT rate of 23% applies as per Irish tax regulations<br>• Payment required before delivery of goods<br>• Availability subject to stock levels at time of order confirmation</div><div class=\"footer\"><p>Thank you for your business!<br>Please contact us if you have any questions about this proforma invoice.</p><p><em>This email was generated automatically by our order processing system.</em></p></div></body></html>`;\n\n// TELEGRAM для админа\nlet telegramMessage = `📊 Stock Report Sent\\nClient: ${originalData.client_info?.company_name || 'Unknown Client'}\\nContact: ${originalData.client_info?.contact_person || 'Unknown Contact'}\\nEmail: ${recipientEmail}\\nOrder: ${originalData.order_details?.order_id || 'AUTO-' + Date.now()}\\n\\n📈 SUMMARY:\\nTotal Products: ${allResults.length}\\n✅ Available: ${availableProducts.length}\\n⚠️ Partial: ${partiallyAvailable.length}\\n❌ Unavailable: ${unavailableProducts.length}\\nCan fulfill all: ${canFulfillAll ? '✅ YES' : '❌ NO'}\\n\\n`;\n\nif (availableProducts.length > 0) {\n  telegramMessage += `✅ AVAILABLE:\\n`;\n  availableProducts.forEach(product => {\n    telegramMessage += `• ${product.name}: ${product.requested}/${product.available} units\\n`;\n  });\n  telegramMessage += `\\n`;\n}\n\nif (partiallyAvailable.length > 0) {\n  telegramMessage += `⚠️ PARTIAL:\\n`;\n  partiallyAvailable.forEach(product => {\n    telegramMessage += `• ${product.name}: ${product.requested}/${product.available} units\\n`;\n  });\n  telegramMessage += `\\n`;\n}\n\nif (unavailableProducts.length > 0) {\n  telegramMessage += `❌ UNAVAILABLE:\\n`;\n  unavailableProducts.forEach(product => {\n    if (product.status === 'Out of stock (0 available)') {\n      telegramMessage += `• ${product.name}: Found but OUT OF STOCK (0 available)\\n`;\n    } else {\n      telegramMessage += `• ${product.name}: ${product.requested} units (${product.status.toLowerCase()})\\n`;\n    }\n  });\n}\n\nconsole.log('📧 FINAL RECIPIENT EMAIL:', recipientEmail);\n\nreturn [{\n  json: {\n    client_email: recipientEmail,\n    email_subject: `Proforma Invoice PI-${originalData.order_details?.order_id || 'AUTO-' + Date.now()} - Stock Availability Report`,\n    email_content: emailContent,\n    telegram_message: telegramMessage,\n    available_count: availableProducts.length,\n    partial_count: partiallyAvailable.length,\n    unavailable_count: unavailableProducts.length,\n    total_products: allResults.length,\n    can_fulfill_all: canFulfillAll,\n    client_info: originalData.client_info,\n    order_details: originalData.order_details,\n    debug_email_info: {\n      email_data_exists: !!emailData,\n      from_header: emailData?.headers?.from,\n      extracted_email: recipientEmail,\n      source: emailData ? 'email_sender' : 'client_data'\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        16
+      ],
+      "id": "211b407a-e96a-4b5e-96e6-db29e05db605",
+      "name": "Final Report"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.client_email }}",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -112,
+        -176
+      ],
+      "id": "19bc753a-6cff-491b-b7d1-4f7235ade8b0",
+      "name": "Send Email Report",
+      "webhookId": "4e2e7ec0-e02b-4393-8792-e3c1aedbf52a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JZSJi5Y0BFcvmlr1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "940676896",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -112,
+        16
+      ],
+      "id": "55a60d21-40ec-448a-854c-7625b408104c",
+      "name": "Send Telegram Notification",
+      "webhookId": "6203b0b8-f30a-4dbb-b3de-721d6df25f0c",
+      "credentials": {
+        "telegramApi": {
+          "id": "pUdTiBC2kfsKIE6r",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Data": {
+      "main": [
+        [
+          {
+            "node": "Extract Products Array",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Products Array": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Collect Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search in Airtable": {
+      "main": [
+        [
+          {
+            "node": "Check Product Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Product Found": {
+      "main": [
+        [
+          {
+            "node": "Process Found Product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process Not Found Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Found Product": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Not Found Product": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Search Results": {
+      "main": [
+        [
+          {
+            "node": "Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Report": {
+      "main": [
+        [
+          {
+            "node": "Send Email Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email Report": {
+      "main": [
+        [
+          {
+            "node": "Mark Email as Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "838b19ef-76fb-49e6-a6db-54894530a6b3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d96d5e4426cbd055db63bd6f139a15ba5764cf084193b2cf5c8bfb4d5caf69f7"
+  },
+  "id": "5nENDRVbDQPChjr8",
+  "tags": []
+}

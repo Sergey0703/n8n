@@ -1,0 +1,158 @@
+{
+  "name": "Loop",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        144
+      ],
+      "id": "4ffd7e8b-8832-4125-a1f0-597e700238f4",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Создаем массив чисел 1, 2, 3\nreturn [\n  { json: { number: 1 } },\n  { json: { number: 2 } },\n  { json: { number: 3 } }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        144
+      ],
+      "id": "7eddfe0e-6bb5-4bb8-9af4-b10a7050c855",
+      "name": "Create Numbers"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Увеличиваем каждое число на 10\nconst item = $json;\nconst originalNumber = item.number;\nconst newNumber = originalNumber + 10;\n\nconsole.log(`Processing: ${originalNumber} + 10 = ${newNumber}`);\n\nreturn [{\n  json: {\n    original: originalNumber,\n    increased: newNumber\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "076d7622-a8a6-47c4-aa1b-6c05663cb356",
+      "name": "Add 10"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "processed_numbers",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6ad8ea08-1e93-47f5-9a04-999d75765a36",
+      "name": "Collect Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Показываем итоговый массив\nconst results = $json.processed_numbers;\n\nconsole.log('=== FINAL RESULTS ===');\nconsole.log('Input numbers: [1, 2, 3]');\nconsole.log('Output numbers after +10:', results.map(r => r.increased));\n\nreturn [{\n  json: {\n    input_numbers: [1, 2, 3],\n    output_numbers: results.map(r => r.increased),\n    detailed_results: results\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "32edc731-911e-41a2-8dc2-2abda4af544c",
+      "name": "Show Results"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        144
+      ],
+      "id": "741393be-2a93-404b-a24c-05b331efa750",
+      "name": "Loop Over Items1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Create Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Numbers": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add 10": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Results": {
+      "main": [
+        [
+          {
+            "node": "Show Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [
+          {
+            "node": "Collect Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9a0e746b-1871-4f00-ab5f-5b3649547ab6",
+  "meta": {
+    "instanceId": "d96d5e4426cbd055db63bd6f139a15ba5764cf084193b2cf5c8bfb4d5caf69f7"
+  },
+  "id": "1jmIk3XTbN3aUYjt",
+  "tags": []
+}

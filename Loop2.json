@@ -1,0 +1,278 @@
+{
+  "name": "Loop2",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        112
+      ],
+      "id": "3f7cafde-9d60-483d-9710-48fa17bd1697",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Создаем массив товаров для поиска\nreturn [\n  { json: { name: 'iPhone 15', quantity: 2 } },\n  { json: { name: 'Samsung Galaxy S24', quantity: 1 } },\n  { json: { name: 'MacBook Pro', quantity: 1 } }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -432,
+        112
+      ],
+      "id": "12ab3124-3593-4a22-ae15-cc04f5e76a43",
+      "name": "Create Products"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        64
+      ],
+      "id": "e38fc3eb-6ff5-4806-b642-3834a9fb1c85",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appVA7mS3TvtdNp7n",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblDOhUf0KqP7IPfE",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/appVA7mS3TvtdNp7n/tblDOhUf0KqP7IPfE"
+        },
+        "filterByFormula": "=OR({Name} = '{{ $json.name }}', {EANCode} = '{{ $json.name }}')",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        128
+      ],
+      "id": "6cf030d9-1c94-4d9f-960b-b5ca9aabcd71",
+      "name": "Search in Airtable",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "5ui6vTjI5i5pe4M3",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        176,
+        128
+      ],
+      "id": "28479080-1f8d-401b-8f8c-c8703c62e728",
+      "name": "Check Product Found"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Обрабатываем НАЙДЕННЫЙ товар\nconst searchedItem = $node[\"Loop Over Items\"].json;\nconst foundProduct = $json;\nconst stockLevel=$input.first().json.StockLevel || 0;\nconst canFulfill = stockLevel >= searchedItem.quantity;\n\nconst result = {\n  searched_product: searchedItem.name,\n  requested_quantity: searchedItem.quantity,\n  found: true,\n  available_quantity: stockLevel,\n  can_fulfill: canFulfill,\n  product_info: {\n    id: foundProduct.id,\n    name: foundProduct.Name,\n    ean_code: foundProduct.EANCode || '',\n    stock_level: stockLevel\n  }\n};\n\nconsole.log('Result - Can fulfill:', canFulfill, '(stock:', stockLevel, ', requested:', searchedItem.quantity, ')');\n\nreturn [{ json: result }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        80
+      ],
+      "id": "cc2b8522-2d09-41e0-9d3b-1efc4f42f562",
+      "name": "Process Found Product"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Обрабатываем НЕ НАЙДЕННЫЙ товар\nconst searchedItem = $node[\"Loop Over Items\"].json;\n\nconsole.log('Product NOT FOUND:', searchedItem.name);\n\nconst result = {\n  searched_product: searchedItem.name,\n  requested_quantity: searchedItem.quantity,\n  found: false,\n  available_quantity: 0,\n  can_fulfill: false,\n  product_info: null\n};\n\nreturn [{ json: result }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        272
+      ],
+      "id": "cee5f33a-7d93-4be8-acb2-42b22028f27c",
+      "name": "Process Not Found Product"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "all_search_results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8ad5f593-b4e9-4551-be42-7f3a7422cab0",
+      "name": "Collect Search Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Итоговый отчет по всем поискам\nconst allResults = $json.all_search_results;\n\nconsole.log('=== FINAL SEARCH REPORT ===');\nconsole.log('Total products searched:', allResults.length);\n\nlet foundCount = 0;\nlet notFoundCount = 0;\nlet canFulfillAll = true;\n\nallResults.forEach((result, index) => {\n  const status = result.found ? 'FOUND' : 'NOT FOUND';\n  const fulfillment = result.can_fulfill ? 'CAN FULFILL' : 'CANNOT FULFILL';\n  \n  console.log(`${index + 1}. ${result.searched_product} - ${status} - ${fulfillment}`);\n  \n  if (result.found) {\n    foundCount++;\n    if (!result.can_fulfill) canFulfillAll = false;\n  } else {\n    notFoundCount++;\n    canFulfillAll = false;\n  }\n});\n\nconsole.log(`Summary: ${foundCount} found, ${notFoundCount} not found`);\nconsole.log('Can fulfill all orders:', canFulfillAll);\n\nreturn [{\n  json: {\n    summary: {\n      total_searched: allResults.length,\n      found_count: foundCount,\n      not_found_count: notFoundCount,\n      can_fulfill_all: canFulfillAll\n    },\n    detailed_results: allResults,\n    found_products: allResults.filter(r => r.found),\n    not_found_products: allResults.filter(r => !r.found)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        0
+      ],
+      "id": "9e44819c-fed2-4567-b4df-bd44f304d781",
+      "name": "Final Report"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Create Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Products": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Collect Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search in Airtable": {
+      "main": [
+        [
+          {
+            "node": "Check Product Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Product Found": {
+      "main": [
+        [
+          {
+            "node": "Process Found Product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process Not Found Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Found Product": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Not Found Product": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Search Results": {
+      "main": [
+        [
+          {
+            "node": "Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e12fca62-46b7-43f4-bf77-43d1f00af63e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d96d5e4426cbd055db63bd6f139a15ba5764cf084193b2cf5c8bfb4d5caf69f7"
+  },
+  "id": "9rqIPQlGZ5mpuXdq",
+  "tags": []
+}

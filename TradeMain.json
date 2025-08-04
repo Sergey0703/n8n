@@ -1,0 +1,603 @@
+{
+  "name": "TradeMain",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMonth"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "newer_than:1d",
+          "readStatus": "unread"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -576,
+        -96
+      ],
+      "id": "a93d1b22-4efa-4f85-a75b-51bfae1b6d00",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JZSJi5Y0BFcvmlr1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lSmpIF2Grtlsczjj",
+          "mode": "list",
+          "cachedResultName": "Document Parser Workflow"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        -208
+      ],
+      "id": "7fd62e0e-6bcb-4b86-8a5f-0ca537e016f9",
+      "name": "Call Document Parser"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "uuB67pRizfMEIeTS",
+          "mode": "list",
+          "cachedResultName": "AI Analysis Workflow"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        -96
+      ],
+      "id": "3736ae88-33d7-4e8a-b093-67de27aba594",
+      "name": "Call AI Analysis"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "category",
+              "value": "={{ $json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "original_email",
+              "value": "={{ $node['Gmail Trigger'].json }}",
+              "type": "object"
+            },
+            {
+              "id": "3",
+              "name": "client_info",
+              "value": "={{ $json.data.client_info || {} }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "supplier_info",
+              "value": "={{ $json.data.supplier_info || {} }}",
+              "type": "object"
+            },
+            {
+              "id": "5",
+              "name": "order_details",
+              "value": "={{ $json.data.order_details || {} }}",
+              "type": "object"
+            },
+            {
+              "id": "6",
+              "name": "offer_details",
+              "value": "={{ $json.data.offer_details || {} }}",
+              "type": "object"
+            },
+            {
+              "id": "7",
+              "name": "products",
+              "value": "={{ $json.data.order_details.products || $json.data.offer_details.products || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "8",
+              "name": "assessment",
+              "value": "={{ $json.data.assessment || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9",
+              "name": "reason",
+              "value": "={{ $json.data.reason || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "10",
+              "name": "message_content",
+              "value": "={{ $json.data.message_content || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1168,
+        -96
+      ],
+      "id": "192fdb61-2e12-42f2-bc27-dd0db251cd65",
+      "name": "Set Parsed Data"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "GENUINE_ORDER",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "genuine-order-condition"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "GENUINE_ORDER"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "supplier-offer-condition",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "SUPPLIER_OFFER",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SUPPLIER_OFFER"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "spam-condition",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "SPAM_IRRELEVANT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SPAM_IRRELEVANT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "insufficient-condition",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "INSUFFICIENT_INFO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "INSUFFICIENT_INFO"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1392,
+        -128
+      ],
+      "id": "a80f54c7-2c71-45be-bb64-e164d8e78547",
+      "name": "Category Switch"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "C2EnAtjODEiXUvAc",
+          "mode": "list",
+          "cachedResultName": "Client Management Workflow"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1616,
+        -384
+      ],
+      "id": "8c3511a1-e719-471d-8b20-f9d0f14dd7dc",
+      "name": "Call Client Management (Order)"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "5nENDRVbDQPChjr8",
+          "mode": "list",
+          "cachedResultName": "Products Check New"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        -384
+      ],
+      "id": "cee7d925-e8c8-4297-ab91-079ce90503a1",
+      "name": "Call Product Stock Check"
+    },
+    {
+      "parameters": {
+        "workflowId": "SUPPLIER_MANAGEMENT_WORKFLOW_ID",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1616,
+        -192
+      ],
+      "id": "d6f97658-99cf-4db8-9305-b429d45ff614",
+      "name": "Call Supplier Management"
+    },
+    {
+      "parameters": {
+        "chatId": "940676896",
+        "text": "=Processed email: {{ $json.original_email.headers.subject }}\nCategory: {{ $json.category }}\nAssessment: {{ $json.assessment }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1616,
+        0
+      ],
+      "id": "c21daf85-33d0-4794-9274-a14cb3f1eb82",
+      "name": "Notify Spam/Irrelevant",
+      "webhookId": "ad3e863d-e843-4266-87c7-94bbec63811e",
+      "credentials": {
+        "telegramApi": {
+          "id": "pUdTiBC2kfsKIE6r",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "940676896",
+        "text": "=Email with insufficient info: {{ $json.original_email.headers.subject }}\nCategory: {{ $json.category }}\nAssessment: {{ $json.assessment }}\nMessage: {{ $json.message_content }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1616,
+        192
+      ],
+      "id": "125970b2-d0a4-4cdc-b6c9-b8122e78198b",
+      "name": "Notify Insufficient Info",
+      "webhookId": "dc56ff37-5756-4967-8981-0df10b0539b0",
+      "credentials": {
+        "telegramApi": {
+          "id": "pUdTiBC2kfsKIE6r",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4ce84dfc-1de4-472e-8596-08260d88b555",
+              "leftValue": "={{$binary.attachment_0}}",
+              "rightValue": true,
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -128,
+        -96
+      ],
+      "id": "ec36cbc4-e92d-4d35-990c-91fa4575d9e0",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Готовим текст письма для AI Analysis\nconst emailData = $json;\nlet emailText = emailData.textPlain || emailData.html || emailData.text || '';\n\nreturn [{\n  json: {\n    markdown: emailText\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        0
+      ],
+      "id": "31ac712d-2429-447a-afd7-ca63606a162a",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1824,
+        192
+      ],
+      "id": "770bed60-f681-4047-99b1-4a29021913cf",
+      "name": "Mark a message as read",
+      "webhookId": "46e4b05f-5654-400d-951e-b3b63a170232",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JZSJi5Y0BFcvmlr1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1824,
+        0
+      ],
+      "id": "a8d215c9-0066-43ce-8da1-7140b9afd504",
+      "name": "Mark a message as read1",
+      "webhookId": "bbff8ca6-50a3-441f-bee6-a9710c4e0e69",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JZSJi5Y0BFcvmlr1",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Document Parser": {
+      "main": [
+        [
+          {
+            "node": "Call AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call AI Analysis": {
+      "main": [
+        [
+          {
+            "node": "Set Parsed Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Parsed Data": {
+      "main": [
+        [
+          {
+            "node": "Category Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Category Switch": {
+      "main": [
+        [
+          {
+            "node": "Call Client Management (Order)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Supplier Management",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Spam/Irrelevant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Insufficient Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Client Management (Order)": {
+      "main": [
+        [
+          {
+            "node": "Call Product Stock Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Call Document Parser",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Call AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Spam/Irrelevant": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Insufficient Info": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1447b65b-bb87-41cd-aa21-0c8fab4d077a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d96d5e4426cbd055db63bd6f139a15ba5764cf084193b2cf5c8bfb4d5caf69f7"
+  },
+  "id": "W5tBP5goiyKGfunP",
+  "tags": []
+}
